@@ -78,6 +78,11 @@ PowerShell 可先设置 `$env:RUN_CUDA='1'`。带宽按两读一写共 12 字节
 
 调度器将扩展资源 `nvidia.com/gpu` 简化成整数槽位，先检查单机能否满足请求，再对可行节点打分。参考 [Kubernetes GPU 调度](https://kubernetes.io/docs/tasks/manage-gpus/scheduling/schedule-gpus/) 和 [Volcano 调度器](https://volcano.sh/en/docs/scheduler_introduction/)。这里没有接入真实的调度周期、跨节点通信、拓扑亲和性、MIG 或抢占。回填未预留队首容量，持续到达的小任务可能让大任务长期等待。单卡微基准独立于仿真，不用于推断线上模型吞吐。
 
+
+## 边界复测
+
+运行 `python scheduler.py --backfill --max-skip-wait 10`。某个放不下的任务已等待至少 10 秒时，本轮停止让后面的任务超越它。该值只限制新插队，无法撤回已运行的任务，因而不保证十秒内必定启动。上表未启用此选项，保持原始实验可比。
+
 ## 权利说明
 
 © 2026 wmniiii666。保留所有权利。依赖项遵循各自的许可条款。

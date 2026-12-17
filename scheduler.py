@@ -25,8 +25,10 @@ def trace(seed, count):
     return jobs
 
 
-def run(capacities, jobs, policy="pack", backfill=False):
+def run(capacities, jobs, policy="pack", backfill=False, max_skip_wait=None):
     """Return placements in input order. Backfill may delay a wide job."""
+    if max_skip_wait is not None and (type(max_skip_wait) is not int or max_skip_wait < 0):
+        raise ValueError("max_skip_wait must be a nonnegative integer")
     if policy not in {"pack", "spread"} or not capacities or not jobs:
         raise ValueError("policy, capacities and at least one job required")
     if any(type(c) is not int or c < 1 for c in capacities):
@@ -59,7 +61,9 @@ def run(capacities, jobs, policy="pack", backfill=False):
             job = jobs[i]
             feasible = [k for k, space in enumerate(free) if space >= job.gpus]
             if not feasible:
-                if not backfill:
+                # Once a blocked job ages out, do not let younger jobs pass it.
+                aged = max_skip_wait is not None and now - job.arrival >= max_skip_wait
+                if not backfill or aged:
                     waiting.extend(queue[pos:])
                     break
                 waiting.append(i)
@@ -99,8 +103,9 @@ if __name__ == "__main__":
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--jobs", type=int, default=300)
     parser.add_argument("--placements", action="store_true")
+    parser.add_argument("--max-skip-wait", type=int, help="stop bypassing aged jobs (seconds)")
     args = parser.parse_args()
-    result = run([4] * 4, trace(args.seed, args.jobs), args.policy, args.backfill)
+    result = run([4] * 4, trace(args.seed, args.jobs), args.policy, args.backfill, args.max_skip_wait)
     if not args.placements:
         del result["starts"], result["hosts"]
     print(json.dumps(result, indent=2))
